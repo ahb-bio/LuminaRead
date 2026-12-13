@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/progress/{bookId} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function valid(d) {
+        return d.keys().hasOnly(['percent','position','status','seconds','accessed'])
+          && d.percent is number && d.percent >= 0 && d.percent <= 100
+          && d.position is string && d.position.size() <= 4096
+          && d.status in ['Quero Ler','Lendo','Concluído']
+          && d.seconds is int && d.seconds >= 0
+          && d.accessed is int && d.accessed >= 0;
+      }
+      allow read: if owner();
+      allow create: if owner() && valid(request.resource.data);
+      allow update: if owner() && valid(request.resource.data)
+        && request.resource.data.accessed >= resource.data.accessed;
+    }
+  }
+}
